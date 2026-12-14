@@ -1,0 +1,30 @@
+name: Bug Report
+description: Report a reproducible bug, crash, or incorrect behavior
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Reproduction
+      description: Exact CLI commands, config snippet, or API request.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version & Platform
+      placeholder: "e.g. v0.1.0, Ubuntu 24.04 x86_64"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs / Output
+      render: shell

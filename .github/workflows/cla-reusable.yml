@@ -1,0 +1,46 @@
+name: Reusable Org-Wide Harmony CLA Check
+
+on:
+  workflow_call:
+    secrets:
+      CLA_SIGNATURES_PAT:
+        required: true
+        description: Fine-grained PAT scoped ONLY to AgentOSS-org/cla-signatures (contents:write)
+
+jobs:
+  cla-assistant:
+    name: CLA Assistant
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+      statuses: write
+      contents: read
+    steps:
+      - name: Check & Record Org-Wide Harmony CLA
+        # Pin to exact release tag or commit SHA before production rollout
+        uses: contributor-assistant/github-action@v2.6.1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PERSONAL_ACCESS_TOKEN: ${{ secrets.CLA_SIGNATURES_PAT }}
+        with:
+          path-to-signatures: 'signatures/v1/cla.json'
+          path-to-document: 'https://github.com/AgentOSS-org/.github/blob/main/CLA.md'
+          branch: 'main'
+          remote-organization-name: 'AgentOSS-org'
+          remote-repository-name: 'cla-signatures'
+          allowlist: '0xDub,dependabot[bot],renovate[bot],github-actions[bot],agentoss-ci[bot],agentoss-agents[bot]'
+          lock-pullrequest-aftermerge: false
+          use-dco-flag: false
+          custom-notsigned-prcomment: >-
+            Thank you for your pull request! Before we can merge, please read the
+            [AgentOSS Harmony CLA](https://github.com/AgentOSS-org/.github/blob/main/CLA.md)
+            and comment below with:
+
+            ```text
+            I have read the CLA Document and I hereby sign the CLA
+            ```
+
+            You only need to sign once across all `AgentOSS-org` repositories.
+            For Corporate Entity CLAs, email `licensing@rosswell.ai`.
+          custom-pr-sign-comment: 'I have read the CLA Document and I hereby sign the CLA'
+          custom-allsigned-prcomment: 'All contributors have signed the AgentOSS Harmony CLA — thank you!'

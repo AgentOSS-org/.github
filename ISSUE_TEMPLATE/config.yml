@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a Security Vulnerability (Private)
+    url: https://github.com/AgentOSS-org/.github/blob/main/SECURITY.md
+    about: Do not open public issues for security vulnerabilities — use Private Vulnerability Reporting.
+  - name: AgentOSS Catalog & Documentation
+    url: https://agentoss.org
+    about: Browse all AgentOSS projects, architecture docs, and compatibility tables.

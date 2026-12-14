@@ -1,0 +1,78 @@
+name: Reusable Signed Binary Release (SLSA Provenance)
+
+on:
+  workflow_call:
+    inputs:
+      bins:
+        type: string
+        required: true
+        description: Space-separated Cargo binary names to archive (e.g. "keyleased keylease")
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+          - os: macos-14
+            target: aarch64-apple-darwin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      - name: Build release binaries
+        run: |
+          BIN_FLAGS=""
+          for b in ${{ inputs.bins }}; do BIN_FLAGS="$BIN_FLAGS --bin $b"; done
+          cargo build --release --locked --target ${{ matrix.target }} $BIN_FLAGS
+      - name: Package tarball
+        run: |
+          mkdir -p dist/pkg
+          for b in ${{ inputs.bins }}; do
+            cp "target/${{ matrix.target }}/release/${b}" dist/pkg/
+          done
+          cp LICENSE README.md dist/pkg/
+          ARCHIVE="${GITHUB_REPOSITORY#*/}-${GITHUB_REF_NAME}-${{ matrix.target }}.tar.gz"
+          tar -C dist/pkg -czf "dist/${ARCHIVE}" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.target }}
+          path: dist/*.tar.gz
+
+  publish:
+    name: Attest & Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Generate SHA256SUMS
+        working-directory: artifacts
+        run: sha256sum *.tar.gz > SHA256SUMS
+      - name: Generate SLSA Build Provenance Attestation
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: 'artifacts/*.tar.gz'
+      - name: Publish Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" artifacts/*.tar.gz artifacts/SHA256SUMS \
+            --title "${GITHUB_REF_NAME}" \
+            --generate-notes
