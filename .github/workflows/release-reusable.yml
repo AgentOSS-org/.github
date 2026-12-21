@@ -6,7 +6,7 @@ on:
       bins:
         type: string
         required: true
-        description: Space-separated Cargo binary names to archive (e.g. "keyleased keylease")
+        description: Space-separated Cargo binary names to archive (e.g. "cue cued")
 
 jobs:
   build:
@@ -26,10 +26,19 @@ jobs:
             target: aarch64-apple-darwin
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Ensure Rust target installed
+        run: rustup target add "${{ matrix.target }}"
+      - uses: actions/cache@v4
         with:
-          targets: ${{ matrix.target }}
-      - uses: Swatinem/rust-cache@v2
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: rust-release-${{ matrix.target }}-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            rust-release-${{ matrix.target }}-
       - name: Build release binaries
         run: |
           BIN_FLAGS=""

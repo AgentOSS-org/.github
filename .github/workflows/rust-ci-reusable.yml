@@ -15,10 +15,22 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Ensure stable rustfmt and clippy
+        run: |
+          rustup component add rustfmt clippy
+          rustc --version
+          cargo --version
+      - uses: actions/cache@v4
         with:
-          components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: rust-fmt-clippy-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            rust-fmt-clippy-${{ runner.os }}-
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Run Clippy
@@ -31,8 +43,17 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: rust-test-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            rust-test-${{ runner.os }}-
       - name: Run workspace tests
         run: cargo test --workspace --locked
 
@@ -44,9 +65,22 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
-      - uses: EmbarkStudios/cargo-deny-action@v2
-        with:
-          arguments: --all-features check advisories licenses bans sources
+      - name: Install SHA-256 verified cargo-deny 0.22.3 and run checks
+        run: |
+          set -euo pipefail
+          VER="0.22.3"
+          EXPECTED_SHA="f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c"
+          TMP="$(mktemp -d)"
+          trap 'rm -rf "$TMP"' EXIT
+          URL="https://github.com/EmbarkStudios/cargo-deny/releases/download/${VER}/cargo-deny-${VER}-x86_64-unknown-linux-musl.tar.gz"
+          curl -fsSL -o "$TMP/cargo-deny.tar.gz" "$URL"
+          ACTUAL_SHA="$(sha256sum "$TMP/cargo-deny.tar.gz" | awk '{print $1}')"
+          if [ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]; then
+            echo "ERROR: cargo-deny tarball sha256 mismatch (got $ACTUAL_SHA, expected $EXPECTED_SHA)" >&2
+            exit 1
+          fi
+          tar -xzf "$TMP/cargo-deny.tar.gz" -C "$TMP" "cargo-deny-${VER}-x86_64-unknown-linux-musl/cargo-deny"
+          "$TMP/cargo-deny-${VER}-x86_64-unknown-linux-musl/cargo-deny" --all-features check advisories licenses bans sources
 
   secrets:
     name: Secrets Scan
@@ -57,6 +91,76 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
+      - name: Install SHA-256 verified gitleaks 8.30.1 and scan repo + history
+        run: |
+          set -euo pipefail
+          VER="8.30.1"
+          EXPECTED_SHA="551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+          TMP="$(mktemp -d)"
+          trap 'rm -rf "$TMP"' EXIT
+          URL="https://github.com/gitleaks/gitleaks/releases/download/v${VER}/gitleaks_${VER}_linux_x64.tar.gz"
+          curl -fsSL -o "$TMP/gitleaks.tar.gz" "$URL"
+          ACTUAL_SHA="$(sha256sum "$TMP/gitleaks.tar.gz" | awk '{print $1}')"
+          if [ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]; then
+            echo "ERROR: gitleaks tarball sha256 mismatch (got $ACTUAL_SHA, expected $EXPECTED_SHA)" >&2
+            exit 1
+          fi
+          tar -xzf "$TMP/gitleaks.tar.gz" -C "$TMP" gitleaks
+          "$TMP/gitleaks" git . --redact --no-banner --verbose
+          "$TMP/gitleaks" dir . --redact --no-banner --verbose
+
+  commit-authorship:
+    name: Commit Authorship (No AI Co-Authors)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Reject AI model Author / Co-authored-by trailers
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 - <<'PY'
+          import os, re, subprocess, sys
+
+          base = os.environ["BASE_SHA"]
+          head = os.environ["HEAD_SHA"]
+          out = subprocess.check_output(
+              ["git", "log", "--format=%H%x1f%an <%ae>%x1f%B%x1e", f"{base}..{head}"],
+              text=True,
+          )
+          ai_pat = re.compile(
+              r"(noreply@anthropic\.com|copilot@github\.com|noreply@openai\.com|"
+              r"cursoragent@cursor\.com|aider@aider\.chat|devin-ai-integration|"
+              r"\b(claude|anthropic|copilot|chatgpt|gpt-[3456]|codex|gemini|google\s+ai|"
+              r"cursor\s*agent|aider|devin|windsurf|codeium|cody|deepseek|mistral|grok|qwen|llm)\b)",
+              re.IGNORECASE,
+          )
+          co_author_line = re.compile(r"^\s*co-authored-by\s*:\s*(.+)$", re.IGNORECASE | re.MULTILINE)
+
+          bad = []
+          for rec in out.split("\x1e"):
+              rec = rec.strip()
+              if not rec:
+                  continue
+              sha, author, body = rec.split("\x1f", 2)
+              if ai_pat.search(author):
+                  bad.append((sha[:12], f"Author: {author}"))
+              for m in co_author_line.finditer(body):
+                  val = m.group(1).strip()
+                  if ai_pat.search(val):
+                      bad.append((sha[:12], f"Co-authored-by: {val}"))
+
+          if bad:
+              print("ERROR: AI models/tools cannot be listed as commit Authors or Co-authored-by trailers.")
+              print("Only humans or legal entities can hold copyright authorship and sign the Harmony CLA.")
+              for sha, hit in bad:
+                  print(f"  - {sha}: {hit}")
+              print("\nFix: remove AI Co-authored-by lines from commit messages (e.g. git rebase / amend) and push again.")
+              sys.exit(1)
+          print("Commit authorship clean: no AI model authors or Co-authored-by trailers found.")
+          PY
