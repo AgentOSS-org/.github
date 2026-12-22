@@ -4,7 +4,7 @@
 
 Thank you for contributing to open-source projects under **AgentOSS** (`AgentOSS-org`) maintained by **Rosswell AI, Inc.** ("**We**", "**Us**", or "**Our**").
 
-This Contributor License Agreement ("**Agreement**") documents the rights granted by contributors to Us across all repositories in the `AgentOSS-org` GitHub organization. Signing once covers your contributions across every `AgentOSS-org` repository. For Corporate Entity execution covering multiple employees or contractors, email **`licensing@rosswell.ai`**.
+This Contributor License Agreement ("**Agreement**") documents the rights granted by contributors to Us across all repositories in the `AgentOSS-org` GitHub organization. Signing once covers your contributions across every `AgentOSS-org` repository. For Corporate Entity execution covering multiple employees or contractors, email **`contact@agentoss.org`**.
 
 ## 1. Definitions
 
@@ -36,7 +36,7 @@ You represent and warrant that:
    - If You are contributing as an **Individual** and Your employer(s) or client(s) have rights to intellectual property that You create, You represent that You have received permission to make Contributions on behalf of that employer or client, that Your employer or client has waived such rights for Your Contributions to Us, or that Your employer or client has executed a separate Corporate Entity CLA with Us.
    - If You are executing on behalf of a **Corporate Entity**, You represent that the Corporate Entity owns or has sufficient rights to the Contributions submitted by its designated employees and contractors, and that the signatory is duly authorized to bind the Corporate Entity.
 2. **Original Creation & Third-Party Material:** Each of Your Contributions is Your original creation (or is submitted on behalf of a third party with complete disclosure of the source and license details). You agree not to submit third-party code governed by copyleft or source-available licenses incompatible with `Apache-2.0` and dual-licensing.
-3. **Notice of Changes:** You agree to notify Us promptly in writing (`licensing@rosswell.ai`) of any facts or circumstances of which You become aware that would make any of these representations inaccurate in any respect.
+3. **Notice of Changes:** You agree to notify Us promptly in writing (`contact@agentoss.org`) of any facts or circumstances of which You become aware that would make any of these representations inaccurate in any respect.
 
 ## 5. Disclaimer of Warranty & No Support Obligation
 
@@ -53,4 +53,4 @@ Rosswell AI, Inc. publishes `AgentOSS-org` core open-source projects under the *
   I have read the CLA Document and I hereby sign the CLA
   ```
   Your signature is recorded once in `AgentOSS-org/cla-signatures` and automatically recognized across all `AgentOSS-org` repositories.
-- **Corporate Entity Contributors:** Contact **`licensing@rosswell.ai`** with your organization name, authorized signatory, and designated contributor GitHub handles.
+- **Corporate Entity Contributors:** Contact **`contact@agentoss.org`** with your organization name, authorized signatory, and designated contributor GitHub handles.
