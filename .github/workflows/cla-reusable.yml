@@ -27,7 +27,7 @@ jobs:
           CLA_DOC_URL: https://github.com/AgentOSS-org/.github/blob/main/CLA.md
           CLA_ALLOWLIST: 0xDub,dependabot[bot],renovate[bot],github-actions[bot],agentoss-ci[bot],agentoss-agents[bot]
           CLA_SIGN_PHRASE: I have read the CLA Document and I hereby sign the CLA
-          CLA_CONTACT_EMAIL: licensing@agentoss.org
+          CLA_CONTACT_EMAIL: contact@agentoss.org
         run: |
           python3 - <<'PY'
           import base64
