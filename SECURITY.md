@@ -5,7 +5,7 @@ We take security vulnerabilities across all `AgentOSS-org` open-source projects 
 ## Reporting a Vulnerability
 
 - **Preferred:** Use GitHub **Private Vulnerability Reporting** ("Report a vulnerability" under the **Security** tab of the affected repository).
-- **Email fallback:** Send details to **`security@agentoss.org`** with the repository name, affected version/commit, reproduction steps, and impact assessment.
+- **Email fallback:** Send details to **`contact@agentoss.org`** with the repository name, affected version/commit, reproduction steps, and impact assessment.
 
 Please do **not** open public GitHub issues for undisclosed security vulnerabilities.
 

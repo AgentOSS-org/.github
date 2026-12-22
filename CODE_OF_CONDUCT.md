@@ -18,6 +18,6 @@ Examples of unacceptable behavior:
 
 ## Enforcement
 
-Report unacceptable behavior privately to **`conduct@agentoss.org`** or the repository maintainers. Maintainers may remove comments, close PRs/issues, or ban repeat offenders.
+Report unacceptable behavior privately to **`contact@agentoss.org`** or the repository maintainers. Maintainers may remove comments, close PRs/issues, or ban repeat offenders.
 
 *Adapted from the Contributor Covenant, version 2.1 (https://www.contributor-covenant.org/version/2/1/code_of_conduct.html).*
