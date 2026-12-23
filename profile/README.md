@@ -10,6 +10,6 @@ Open-source infrastructure for AI agents and the humans operating them — self-
 - **`<project>-site`** — Public product website, AEO/SEO guides (`/llms.txt`), and release/enterprise interest capture, pinned to exact upstream releases via `upstream-pin.json`.
 - **`agentoss-frontend`** — The umbrella catalog site at [https://agentoss.org](https://agentoss.org).
 
-## Contributing & CLA
+## Contributing
 
-All core projects use **Apache-2.0** plus a single org-wide **Harmony CLA** ([`CLA.md`](../CLA.md)). Sign once on your first PR to any `AgentOSS-org` repository and you are cleared org-wide.
+Bug reports and ideas are welcome in each project's issues. We are not taking pull requests from outside yet, and there is no [contributor agreement](../CLA.md) to sign today. See [CONTRIBUTING.md](../CONTRIBUTING.md).
