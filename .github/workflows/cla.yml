@@ -1,0 +1,13 @@
+name: CLA
+
+# Runs this repository's own copy of the shared check, so a change to the check is tried on its own pull request.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  cla:
+    uses: ./.github/workflows/cla-reusable.yml
