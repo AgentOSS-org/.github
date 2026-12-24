@@ -14,8 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      pull-requests: write
-      statuses: write
+      pull-requests: read
       contents: read
     steps:
       # This job reads pull request details through the API. It must never check out or run a pull request's code.
@@ -29,7 +28,6 @@ jobs:
           API = os.environ.get("GITHUB_API_URL", "https://api.github.com").rstrip("/")
           GRAPHQL = os.environ.get("GITHUB_GRAPHQL_URL", API + "/graphql")
           ABOUT = "https://github.com/AgentOSS-org/.github/blob/main/CLA.md"
-          MARKER = "<!-- agentoss-cla-bot -->"
           # Accounts are matched by number: a login can be renamed and then taken by someone else.
           OWNERS = {23223639: "0xDub"}
           OUR_BOTS = {"agentoss-ci[bot]", "agentoss-agents[bot]", "github-actions[bot]", "dependabot[bot]"}
@@ -45,13 +43,13 @@ jobs:
               } } }
           }"""
 
-          def call(method, url, payload=None):
-              request = urllib.request.Request(url, method=method, data=None if payload is None else json.dumps(payload).encode(),
+          def ask(query, variables):
+              request = urllib.request.Request(GRAPHQL, data=json.dumps({"query": query, "variables": variables}).encode(),
                                                headers={"Accept": "application/vnd.github+json", "Content-Type": "application/json",
                                                         "User-Agent": "agentoss-cla-check",
                                                         "Authorization": "Bearer " + os.environ["GITHUB_TOKEN"]})
               with urllib.request.urlopen(request, timeout=30) as response:
-                  return json.loads(response.read() or b"null")
+                  return json.loads(response.read())
 
           def ours(author):
               email = (author.get("email") or "").lower()
@@ -63,10 +61,6 @@ jobs:
           repo, number = event["repository"]["full_name"], event["pull_request"]["number"]
           head, opener = event["pull_request"]["head"]["sha"], event["pull_request"]["user"]
 
-          def status(state, text):
-              call("POST", f"{API}/repos/{repo}/statuses/{head}",
-                   {"state": state, "context": "CLA Assistant", "description": text, "target_url": ABOUT})
-
           try:
               outside = set()
               if opener["id"] not in OWNERS and opener["login"] not in OUR_BOTS:
@@ -74,8 +68,7 @@ jobs:
               owner, name = repo.split("/")
               after, count = None, 0
               while True:
-                  answer = call("POST", GRAPHQL, {"query": AUTHORS, "variables": {
-                      "owner": owner, "name": name, "number": number, "after": after}})
+                  answer = ask(AUTHORS, {"owner": owner, "name": name, "number": number, "after": after})
                   pull = answer["data"]["repository"]["pullRequest"]
                   if pull["headRefOid"] != head:
                       print("A newer commit was pushed; its own run decides.")
@@ -94,21 +87,15 @@ jobs:
               if not count:
                   outside.add("no commits to check")
           except Exception:
-              status("error", "Not checked: GitHub did not answer as expected. Run this check again.")
+              print("::error title=Not checked::GitHub did not answer as expected. Run this check again.")
               raise
 
           if not outside:
-              status("success", "Every author is an AgentOSS maintainer")
               print(f"Checked {count} commit(s): every author is a maintainer.")
               sys.exit(0)
 
-          status("failure", "Outside contributions are closed for now, and there is no CLA to sign yet")
+          print("::error title=Outside contributions are closed::We cannot merge this yet, and there is no CLA to sign today. "
+                f"Bug reports and ideas are welcome as issues. {ABOUT}")
           print("Held, because of:", *sorted(outside), sep="\n  - ")
-          said = call("GET", f"{API}/repos/{repo}/issues/{number}/comments?per_page=100")
-          if not any(MARKER in (c.get("body") or "") for c in said):
-              call("POST", f"{API}/repos/{repo}/issues/{number}/comments", {"body": (
-                  f"{MARKER}\nThank you for the interest. **We are not taking outside contributions yet**, so we cannot merge this. "
-                  "We will require a contributor agreement (CLA) when we open up. There is nothing to sign today, and a comment here "
-                  "does not count as signing.\n\nBug reports and ideas are welcome as issues.")})
           sys.exit(1)
           PY
