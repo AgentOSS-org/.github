@@ -1,0 +1,77 @@
+name: Changelog check
+
+# A pull request that changes the product says so in CHANGELOG.md, while its author still knows what changed.
+# Call it from a job that the required "ci" job needs. The caller grants pull-requests: read.
+on:
+  workflow_call:
+
+jobs:
+  changelog:
+    name: Changelog
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      # This job reads pull request details through the API. It must never check out or run a pull request's code.
+      - name: Look for a line in CHANGELOG.md
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 -I - <<'PY'
+          import json, os, re, sys, urllib.request
+
+          API = os.environ.get("GITHUB_API_URL", "https://api.github.com").rstrip("/")
+          LABEL = "no-changelog"
+          # Files that people who install the product never see.
+          UNSEEN = re.compile(r"(^|/)(tests?|benches|fuzz|docs|specs|examples)/|^\.|\.md$|(^|/)[^/]*(_test|\.test|\.spec)\.\w+$"
+                              r"|(^|/)(Cargo\.(toml|lock)|package(-lock)?\.json|CODEOWNERS|LICENSE|NOTICE)$")
+
+          def ask(path):
+              request = urllib.request.Request(f"{API}/repos/{path}", headers={
+                  "Accept": "application/vnd.github+json", "User-Agent": "agentoss-changelog-check",
+                  "Authorization": "Bearer " + os.environ["GITHUB_TOKEN"]})
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  return json.loads(response.read())
+
+          def verdict(pull, files):
+              """Return (passed, why)."""
+              if pull["base"]["ref"] == "main":
+                  return True, "Releases are checked by promote-main."
+              if pull["user"]["type"] == "Bot":
+                  return True, "Opened by a bot."
+              if any(label["name"] == LABEL for label in pull["labels"]):
+                  return True, f"Labelled {LABEL}."
+              if any(f["filename"] == "CHANGELOG.md" and f["additions"] for f in files):
+                  return True, "CHANGELOG.md has a new line."
+              seen = [f["filename"] for f in files if not UNSEEN.search(f["filename"])]
+              if not seen:
+                  return True, "Only tests, docs, dependencies and repository settings changed."
+              return False, "It changes " + ", ".join(seen[:5]) + (f" and {len(seen) - 5} more" if len(seen) > 5 else "")
+
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as f:
+              event = json.load(f)
+          if "pull_request" not in event:
+              print("Not a pull request. Nothing to check.")
+              sys.exit(0)
+          path = f"{event['repository']['full_name']}/pulls/{event['pull_request']['number']}"
+          try:
+              # Read the labels now, so that a label added later counts when the job runs again.
+              pull, files = ask(path), []
+              for page in range(1, 31):
+                  rows = ask(f"{path}/files?per_page=100&page={page}")
+                  files += rows
+                  if len(rows) < 100:
+                      break
+          except Exception:
+              print("::error title=Not checked::GitHub did not answer as expected. Run this check again.")
+              raise
+          passed, why = verdict(pull, files)
+          if passed:
+              print(why)
+              sys.exit(0)
+          print(f"::error title=No changelog line::{why}. Add a line for users under Unreleased in CHANGELOG.md. "
+                f"If nobody can notice the change, add the label {LABEL} and run the failed job again.")
+          sys.exit(1)
+          PY
